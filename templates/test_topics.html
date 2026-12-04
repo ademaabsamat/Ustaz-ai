@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ subject_name }} {{ grade }} сынып тесттері — Ұстаз AI{% endblock %}
+{% block content %}
+<div class="page-head">
+ <a class="crumb" href="{{ url_for('test_home') }}">← Тесттер</a>
+ <h1>{{ subject_name }} · {{ grade }} сынып</h1>
+ <p class="muted">Тақырыпты таңдап, тестті тапсырыңыз. Әр тест — 10 сұрақ · Максимум 10 балл.</p>
+</div>
+<div class="topic-grid">
+  {% for t in topics %}
+ <div class="topic-card">
+ <a class="topic-num" style="text-decoration:none" href="{{ url_for('topic_study', subject=subject, grade=grade, topic_id=t.id) }}">{{ loop.index }}</a>
+ <a class="topic-name" style="text-decoration:none;color:inherit" href="{{ url_for('topic_test', subject=subject, grade=grade, topic_id=t.id) }}">{{ t.topic }}</a>
+ <span class="topic-go">
+ <a href="{{ url_for('topic_study', subject=subject, grade=grade, topic_id=t.id) }}" style="text-decoration:none"> Оқу</a>
+      · <a href="{{ url_for('topic_test', subject=subject, grade=grade, topic_id=t.id) }}" style="text-decoration:none">Тест →</a>
+ </span>
+ </div>
+  {% endfor %}
+</div>
+{% endblock %}

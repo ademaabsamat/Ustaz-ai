@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Бағалау журналы' if teacher_view else 'Менің жұмыстарым' }} — Ұстаз AI{% endblock %}
+{% block content %}
+<h1> {{ 'Бағалау журналы' if teacher_view else 'Менің жұмыстарым' }}</h1>
+{% if saved %}<p class="ok">Жұмыс журналға сақталды.</p>{% endif %}
+
+<div class="stats">
+ <div class="stat"><b>{{ stat['c'] }}</b><span>жұмыс</span></div>
+ <div class="stat"><b>{{ '%.1f'|format(stat['a']) if stat['a'] is not none else '—' }}</b><span>орташа балл</span></div>
+</div>
+
+{% if teacher_view %}
+<form method="get" style="margin:0 0 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+ <label style="font-weight:700;font-size:14px">Оқушы бойынша сүзгі:</label>
+ <select name="student_id" onchange="this.form.submit()"
+          style="padding:9px 12px;border:1.5px solid #e2e6f0;border-radius:10px;font-family:inherit;font-size:14px;background:#fafbff">
+ <option value="">Барлық оқушылар</option>
+    {% for st in students %}
+ <option value="{{ st.id }}" {% if sel_student == st.id %}selected{% endif %}>{{ st.name }}</option>
+    {% endfor %}
+ </select>
+</form>
+{% endif %}
+
+{% if not rows %}
+<p class="muted">Әзірге бағаланған жұмыс жоқ.
+{% if teacher_view %}«AI бағалау» бетінде жұмысты тексеріп, «Сақтау» батырмасын басыңыз.{% endif %}</p>
+{% else %}
+<table class="table">
+ <tr>
+    {% if teacher_view %}<th>Оқушы</th>{% endif %}
+ <th>Сынып</th><th>Пән</th><th>Түрі</th><th>Тақырып</th>
+ <th>Балл</th><th>Мұғалім</th><th>Күні</th><th></th>
+ </tr>
+  {% for s in rows %}
+ <tr>
+    {% if teacher_view %}
+ <td><b>{{ s.student_name }}</b>{% if not s.student_id %} <span class="muted small">(тізімде жоқ)</span>{% endif %}</td>
+    {% endif %}
+ <td>{{ s.grade }}-сынып</td>
+ <td>{{ subjects.get(s.subject, s.subject) }}</td>
+ <td>{{ mode_labels.get(s.mode, s.mode) }}</td>
+ <td class="muted small">{{ s.topic or '—' }}</td>
+ <td><b>{% if s.score is not none %}{{ s.score }}/10{% else %}—{% endif %}</b></td>
+ <td class="muted small">{{ s.teacher_name or 'Авто (тест)' }}</td>
+ <td class="muted small">{{ s.created_at }}</td>
+ <td style="white-space:nowrap">
+ <a class="btn-small" href="{{ url_for('submission_view', sid=s.id) }}">Ашу</a>
+      {% if teacher_view %}
+ <form method="post" action="{{ url_for('submission_delete', sid=s.id) }}"
+            style="display:inline" onsubmit="return confirm('Жұмысты өшіруді растайсыз ба?')">
+ <button class="btn-small danger" type="submit">Өшіру</button>
+ </form>
+      {% endif %}
+ </td>
+ </tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% endblock %}

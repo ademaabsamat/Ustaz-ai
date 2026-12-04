@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Техподдержка — Ұстаз AI{% endblock %}
+{% block content %}
+<h1> Қолдау қызметі</h1>
+<p class="muted">Сайтқа тіркелмей-ақ сұрақ қоюға болады. Мысалы: «Қалай тіркелемін?», «ҚМЖ қалай жасалады?», «Бағалау қалай жұмыс істейді?»</p>
+<div class="form-box wide">
+ <form method="post">
+ <label>Сұрағыңыз
+ <input type="text" name="question" value="{{ question }}" required placeholder="Сұрағын жазыңыз...">
+ </label>
+ <button class="btn" type="submit">Сұрау</button>
+ </form>
+  {% if answer %}
+ <div class="chat-answer">
+ <b>Ұстаз AI:</b>
+ <p>{{ answer }}</p>
+ </div>
+  {% endif %}
+</div>
+{% endblock %}

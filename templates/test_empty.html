@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Тест жоқ — Ұстаз AI{% endblock %}
+{% block content %}
+<div class="page-head">
+ <h1> {{ topic }}</h1>
+ <p class="muted">{{ subject_name }} · {{ grade }} сынып</p>
+</div>
+<div class="empty-box">
+ <p>Бұл тақырып бойынша тест сұрақтары әлі қосылмаған. Кейінірек көріңіз.</p>
+ <a class="btn-outline" href="{{ url_for('test_topics', subject=subject, grade=grade) }}">← Тақырыптарға оралу</a>
+</div>
+{% endblock %}

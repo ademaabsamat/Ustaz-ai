@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Кіру — Ұстаз AI{% endblock %}
+{% block content %}
+<div class="form-box">
+  <h2>Кіру</h2>
+  {% if registered %}<p class="ok">Тіркелу сәтті аяқталды. Енді кіріңіз.</p>{% endif %}
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <form method="post">
+    <label>Email<input type="email" name="email" required></label>
+    <label>Құпия сөз<input type="password" name="password" required></label>
+    <button class="btn" type="submit">Кіру</button>
+  </form>
+  <p class="muted">Аккаунтыңыз жоқ па? <a href="{{ url_for('register') }}">Тіркелу</a></p>
+</div>
+{% endblock %}

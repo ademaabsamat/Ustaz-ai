@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Тапсырма генераторы — Ұстаз AI{% endblock %}
+{% block content %}
+<h1> Тапсырма генераторы</h1>
+<div class="two-col">
+ <div class="form-box wide">
+ <form method="post">
+ <label>Пән
+ <select name="subject" id="task-subject">
+          {% for key, name in subjects.items() %}
+ <option value="{{ key }}" {% if sel.subject == key %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+ </select>
+ </label>
+ <label>Сынып
+ <select name="grade" id="task-grade">
+          {% for g in grades %}
+ <option value="{{ g }}" {% if sel.grade == g %}selected{% endif %}>{{ g }} сынып</option>
+          {% endfor %}
+ </select>
+ </label>
+ <label>Тақырып
+ <select name="topic" id="task-topic" required></select>
+ </label>
+ <label>Сұрақ саны
+ <select name="count">
+ <option {% if request.form.get('count')=='3' %}selected{% endif %}>3</option>
+ <option {% if request.form.get('count','5')=='5' %}selected{% endif %}>5</option>
+ <option {% if request.form.get('count')=='10' %}selected{% endif %}>10</option>
+ </select>
+ </label>
+ <div class="btn-row">
+ <button class="btn" type="submit">Тест жасау</button>
+ <button class="btn-outline" type="submit" name="save" value="1">Жасап, сақтау</button>
+ </div>
+ </form>
+ </div>
+</div>
+{% if no_questions %}
+<p class="err" style="margin-top:14px">Бұл тақырып бойынша сұрақ табылмады — басқа тақырыпты таңдап көріңіз.</p>
+{% endif %}
+<script>
+const TOPICS = {{ topics_map|tojson }};
+const SEL_TOPIC = {{ sel.topic|tojson }};
+function refreshTopics(){
+  const s = document.getElementById('task-subject').value;
+  const g = document.getElementById('task-grade').value;
+  const selEl = document.getElementById('task-topic');
+  selEl.innerHTML = '';
+  const list = (TOPICS[s] && TOPICS[s][g]) || [];
+  list.forEach(function(t){
+    const o = document.createElement('option');
+    o.value = t; o.textContent = t;
+    if (t === SEL_TOPIC) o.selected = true;
+    selEl.appendChild(o);
+  });
+}
+document.getElementById('task-subject').addEventListener('change', refreshTopics);
+document.getElementById('task-grade').addEventListener('change', refreshTopics);
+refreshTopics();
+</script>
+{% if quiz %}
+<div class="quiz" id="quiz"
+     data-subject="{{ sel.subject }}" data-grade="{{ sel.grade }}"
+     data-topic="{{ sel.topic }}">
+ <h2>Дайын тест{% if sel.topic %}: «{{ sel.topic }}»{% endif %} ({{ quiz|length }} сұрақ)</h2>
+  {% for q in quiz %}
+ <div class="q" data-qid="{{ q.id }}" data-correct="{{ q.correct }}">
+ <p><b>{{ loop.index }}. {{ q.question }}</b></p>
+    {% for letter in 'abcde' if q[letter] %}
+ <label class="opt"><input type="radio" name="q{{ loop.index0 }}" value="{{ letter }}"> {{ letter }}) {{ q[letter] }}</label>
+    {% endfor %}
+ <p class="expl" hidden> Дұрысы: <b>{{ q.correct }}</b> — {{ q.explanation }}</p>
+ </div>
+  {% endfor %}
+ <button class="btn" onclick="checkQuiz()">Тексеру</button>
+ <p id="quiz-result" class="ok" hidden></p>
+ <p id="quiz-saved" class="muted small" hidden> Нәтиже журналға сақталды</p>
+</div>
+<script>
+let quizSaved = false;
+function checkQuiz(){
+  let total = document.querySelectorAll('.q').length, right = 0;
+  let answers = {};
+  document.querySelectorAll('.q').forEach(function(q, i){
+    let sel = q.querySelector('input:checked');
+    let correct = q.dataset.correct;
+    answers[q.dataset.qid] = sel ? sel.value : '';
+    q.querySelector('.expl').hidden = false;
+    if (sel && sel.value === correct) { right++; q.classList.add('good'); }
+    else q.classList.add('bad');
+  });
+  let r = document.getElementById('quiz-result');
+  r.hidden = false;
+  r.textContent = 'Нәтиже: ' + right + ' / ' + total;
+  // save the result to the grading journal (once)
+  if (!quizSaved) {
+    quizSaved = true;
+    const box = document.getElementById('quiz');
+    fetch("{{ url_for('tasks_finish') }}", {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        subject: box.dataset.subject,
+        grade: parseInt(box.dataset.grade, 10),
+        topic: box.dataset.topic,
+        answers: answers
+      })
+    }).then(function(resp){
+      if (resp.ok) document.getElementById('quiz-saved').hidden = false;
+      else quizSaved = false;
+    }).catch(function(){ quizSaved = false; });
+  }
+}
+</script>
+{% endif %}
+{% endblock %}

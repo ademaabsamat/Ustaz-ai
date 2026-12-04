@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Тесттер — Ұстаз AI{% endblock %}
+{% block content %}
+<div class="page-head">
+ <h1> Тақырыптық тесттер</h1>
+ <p class="muted">Пәнді таңдаңыз → сынып → тақырып. Тест нәтижесінде AI қателеріңізді талдап, қайталау тақырыптарын ұсынады.</p>
+</div>
+<div class="subject-grid">
+  {% for key, name in subjects.items() %}
+ <div class="subject-card">
+ <div class="subject-icon">{{ '' if key=='qt' else '' }}</div>
+ <h2>{{ name }}</h2>
+ <div class="grades">
+      {% for g in grades %}
+ <a class="grade-btn" href="{{ url_for('test_topics', subject=key, grade=g) }}">{{ g }}</a>
+      {% endfor %}
+ </div>
+ </div>
+  {% endfor %}
+</div>
+{% endblock %}

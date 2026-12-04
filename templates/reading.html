@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Оқу залы — Ұстаз AI{% endblock %}
+{% block content %}
+<div class="page-head">
+ <h1> Оқу залы</h1>
+ <p class="muted">Қазақ әдебиеті шығармаларының толық мәтіні. Шығарманы оқып
+  болған соң —  AI көркем құралдар талдауын жасап береді.</p>
+</div>
+<div class="topic-grid">
+  {% for g in grades %}
+ <a class="topic-card" href="{{ url_for('reading_grade', grade=g['grade']) }}">
+ <span class="topic-num">{{ g['grade'] }}</span>
+ <span class="topic-name">{{ g['grade'] }}-сынып шығармалары</span>
+ <span class="topic-go">{{ g['c'] }} шығарма →</span>
+ </a>
+  {% endfor %}
+</div>
+{% endblock %}

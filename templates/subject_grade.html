@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ subject_name }} {{ grade }} сынып — Ұстаз AI{% endblock %}
+{% block content %}
+<div class="page-head">
+ <a class="crumb" href="{{ url_for('subjects') }}">← Пәндер</a>
+ <h1>{{ '' if subject == 'adb' else '' }} {{ subject_name }} · {{ grade }} сынып</h1>
+ <p class="muted">Бұл сыныпқа арналған {{ topics|length }} тақырып. Тест банкі: {{ qcount }} сұрақ.
+  {% if subject == 'adb' and works %}Шығармалардың толық мәтіні төменде — оқып болған соң  AI талдауын жасаңыз.{% endif %}</p>
+</div>
+<ol class="topic-list">
+  {% for t in topics %}
+ <li>
+ <span>{{ t.topic }}</span>
+ <span class="topic-actions">
+      {% if subject == 'adb' and work_map.get(t.id) %}
+ <a class="btn-small" href="{{ url_for('work_page', wid=work_map[t.id]) }}"> Оқу</a>
+      {% else %}
+ <a class="btn-small" href="{{ url_for('topic_study', subject=subject, grade=grade, topic_id=t.id) }}"> Оқу</a>
+      {% endif %}
+      {% if session.get('role') == 'teacher' %}
+ <a class="btn-small" href="{{ url_for('kmzh') }}?topic={{ t.topic|urlencode }}&grade={{ grade }}&subject={{ subject }}">ҚМЖ</a>
+      {% endif %}
+ <a class="btn-small" href="{{ url_for('topic_test', subject=subject, grade=grade, topic_id=t.id) }}">Тест</a>
+ </span>
+ </li>
+  {% endfor %}
+</ol>
+
+{% if subject == 'adb' and works %}
+<h2 class="section-title" style="margin-top:34px"> Оқу залы — {{ grade }}-сынып шығармалары</h2>
+<p class="muted">Шығарманы ашып оқыңыз, астындағы  AI талдау батырмасы
+көркем құралдарды (теңеу, эпитет, метафора, антитеза т.б.) тауып береді.</p>
+<div class="topic-grid">
+  {% for w in works %}
+ <a class="topic-card" href="{{ url_for('work_page', wid=w.id) }}">
+ <span class="topic-num">{{ loop.index }}</span>
+ <span class="topic-name">«{{ w.title }}»
+      {% if w.meta %}<small class="muted"> — {{ w.meta }}</small>{% endif %}
+ </span>
+ <span class="topic-go">{{ w.words }} сөз{% if w.analyzed %} · {% endif %} →</span>
+ </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

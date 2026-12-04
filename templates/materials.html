@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Материалдар — Ұстаз AI{% endblock %}
+{% block content %}
+<h1> Материалдар</h1>
+{% if saved %}<p class="ok">Материал сақталды.</p>{% endif %}
+{% if not materials %}<p class="muted">Әзірге материал жоқ. ҚМЖ, тест немесе бағалау нәтижесін сақтаңыз.</p>{% endif %}
+<div class="cards">
+  {% for m in materials %}
+ <div class="card">
+ <h3>
+      {% if m.mtype == 'kmzh' %}{% elif m.mtype == 'test' %}{% else %}{% endif %}
+      {{ m.title }}
+ </h3>
+ <p class="muted">{{ m.created_at }}</p>
+ <div class="btn-row">
+ <a class="btn-small" href="{{ url_for('material_view', mid=m.id) }}">Ашу</a>
+      {% if session.get('role') == 'teacher' %}
+ <form method="post" action="{{ url_for('material_delete', mid=m.id) }}"
+            onsubmit="return confirm('Өшіруді растайсыз ба?')">
+ <button class="btn-small danger" type="submit">Өшіру</button>
+ </form>
+      {% endif %}
+ </div>
+ </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}ҚМЖ генераторы — Ұстаз AI{% endblock %}
+{% block content %}
+<h1> ҚМЖ генераторы</h1>
+<div class="two-col">
+ <div class="form-box wide">
+ <form method="post">
+ <label>Пән
+ <select name="subject" id="subject">
+          {% for key, name in subjects.items() %}
+ <option value="{{ key }}" {% if request.values.get('subject')==key %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+ </select>
+ </label>
+ <label>Сынып
+ <select name="grade">
+          {% for g in grades %}
+ <option value="{{ g }}" {% if request.values.get('grade')|int == g %}selected{% endif %}>{{ g }} сынып</option>
+          {% endfor %}
+ </select>
+ </label>
+ <label>Тақырып
+ <input type="text" name="topic" list="topic-list" required
+               value="{{ request.values.get('topic','') }}" placeholder="Мысалы: Метафора">
+ <datalist id="topic-list">
+          {% for t in topics['qt'] %}<option value="{{ t.topic }}">{% endfor %}
+          {% for t in topics['adb'] %}<option value="{{ t.topic }}">{% endfor %}
+ </datalist>
+ </label>
+ <label>Бөлім (қаласаңыз)
+ <input type="text" name="boelim" value="{{ request.values.get('boelim','') }}"
+               placeholder="Мысалы: 3-бөлім. Синтаксис">
+ </label>
+ <label>Педагогтің тегі, аты, әкесінің аты
+ <input type="text" name="teacher"
+               value="{{ request.values.get('teacher', teacher_name) }}">
+ </label>
+ <div class="form-row">
+ <label>Күні
+ <input type="text" name="date" value="{{ request.values.get('date', today) }}">
+ </label>
+ <label>Сабақ нөмірі (қаласаңыз)
+ <input type="number" name="lesson_no" min="1" max="200"
+                 value="{{ request.values.get('lesson_no','') }}" placeholder="—">
+ </label>
+ </div>
+ <label>Сабақтың мақсаты (қаласаңыз)
+ <textarea name="goal" rows="3" placeholder="Бос қалдырсаңыз — автоматты құрастырылады"></textarea>
+ </label>
+ <label>Сабақ ұзақтығы (мин)
+ <select name="duration"><option>40</option><option selected>45</option></select>
+ </label>
+ <div class="btn-row">
+ <button class="btn" type="submit">Жоспар жасау</button>
+ <button class="btn-outline" type="submit" name="save" value="1">Жасап, сақтау</button>
+ </div>
+ </form>
+ </div>
+  {% if plan %}
+ <div class="result-box">
+ <div class="kmzh-doc">
+ <div class="kmzh-head">
+ <b>Бекітемін: _______________</b>
+ <b>Қысқа мерзімді сабақ жоспары{% if plan.lesson_no %}&nbsp;&nbsp;{{ plan.lesson_no }}-сабақ{% endif %}</b>
+ </div>
+ <table class="kmzh-table">
+ <tr>
+ <td class="kmzh-label">Бөлім:</td>
+ <td colspan="2"><b>{{ plan.boelim }}</b></td>
+ </tr>
+ <tr>
+ <td class="kmzh-label">Педагогтің тегі, аты, әкесінің аты:</td>
+ <td colspan="2">{{ plan.teacher }}</td>
+ </tr>
+ <tr>
+ <td class="kmzh-label">Күні:</td>
+ <td colspan="2">{{ plan.date }}</td>
+ </tr>
+ <tr>
+ <td class="kmzh-label">Сынып: {{ plan.grade }}</td>
+ <td class="kmzh-label">Қатысушылар саны: {{ plan.participants }}</td>
+ <td class="kmzh-label">Қатыспағандар саны: {{ plan.absent }}</td>
+ </tr>
+ <tr>
+ <td class="kmzh-label">Сабақтың тақырыбы:</td>
+ <td colspan="2"><b>{{ plan.topic }}</b></td>
+ </tr>
+ <tr>
+ <td class="kmzh-label">Оқу бағдарламасына сәйкес оқыту мақсаты:</td>
+ <td colspan="2">{{ plan.curriculum_goal }}</td>
+ </tr>
+ <tr>
+ <td class="kmzh-label">Сабақтың мақсаты:</td>
+ <td colspan="2" class="kmzh-multiline">{{ plan.lesson_goal }}</td>
+ </tr>
+ <tr>
+ <td class="kmzh-label">Құндылықтарға баулу:</td>
+ <td colspan="2" class="kmzh-multiline">{{ plan.values }}</td>
+ </tr>
+ <tr>
+ <td class="kmzh-label">Бағалау критерийлері:</td>
+ <td colspan="2" class="kmzh-multiline">{{ plan.criteria }}</td>
+ </tr>
+ </table>
+ <b class="kmzh-sub">Сабақтың барысы</b>
+ <table class="kmzh-table kmzh-flow">
+ <tr>
+ <th>Сабақтың кезеңі//<br>уақыты</th>
+ <th>Педагогтің әрекеті</th>
+ <th>Білім алушының әрекеті</th>
+ <th>Бағалау</th>
+ <th>Ресурстар</th>
+ </tr>
+        {% for s in plan.stages %}
+ <tr>
+ <td class="kmzh-multiline">{% if s.kezeng %}<b>{{ s.kezeng }}</b>
+{% endif %}{{ s.time }}</td>
+ <td class="kmzh-multiline">{{ s.teacher }}</td>
+ <td class="kmzh-multiline">{{ s.student }}</td>
+ <td class="kmzh-multiline">{{ s.assess }}</td>
+ <td class="kmzh-multiline">{{ s.resources }}</td>
+ </tr>
+        {% endfor %}
+ </table>
+ </div>
+ <div class="btn-row">
+ <form method="post" action="{{ url_for('kmzh_export_docx') }}">
+ <textarea name="plan_json" hidden>{{ plan_json }}</textarea>
+ <button class="btn-outline" type="submit"> Word (.docx)</button>
+ </form>
+ <form method="post" action="{{ url_for('kmzh_export_pdf') }}">
+ <textarea name="plan_json" hidden>{{ plan_json }}</textarea>
+ <button class="btn-outline" type="submit"> PDF</button>
+ </form>
+ </div>
+ </div>
+  {% endif %}
+</div>
+{% endblock %}

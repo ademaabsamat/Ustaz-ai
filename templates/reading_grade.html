@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ grade }}-сынып шығармалары — Ұстаз AI{% endblock %}
+{% block content %}
+<div class="page-head">
+ <a class="crumb" href="{{ url_for('reading') }}">← Оқу залы</a>
+ <h1> {{ grade }}-сынып шығармалары</h1>
+ <p class="muted">{{ items|length }} шығарма · Шығарманы ашып оқыңыз, соңында
+   AI талдауы бар.</p>
+</div>
+<div class="topic-grid">
+  {% for w in items %}
+ <a class="topic-card" href="{{ url_for('work_page', wid=w.id) }}">
+ <span class="topic-num">{{ loop.index }}</span>
+ <span class="topic-name">«{{ w.title }}»
+      {% if w.meta %}<small class="muted"> — {{ w.meta }}</small>{% endif %}
+ </span>
+ <span class="topic-go">{{ w.words }} сөз{% if w.analyzed %} · {% endif %} →</span>
+ </a>
+  {% endfor %}
+</div>
+{% endblock %}

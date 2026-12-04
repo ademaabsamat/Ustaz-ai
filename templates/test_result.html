@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Нәтиже — {{ topic }}{% endblock %}
+{% block content %}
+<div class="page-head">
+ <h1> Тест нәтижесі</h1>
+ <p class="muted">{{ subject_name }} · {{ grade }} сынып · {{ topic }}</p>
+</div>
+
+<div class="result-hero">
+ <div class="ring" style="--p: {{ percent }}">
+ <div class="ring-inner">
+ <b>{{ score }}<small>/{{ total }}</small></b>
+ <span>балл</span>
+ </div>
+ </div>
+ <div class="result-summary">
+ <h2>
+      {% if score * 10 // total >= 10 %} Өте жақсы!
+      {% elif score * 10 // total >= 7 %} Жақсы!
+      {% elif score * 10 // total >= 4 %} Қанағаттанарлық
+      {% else %} Қайталау қажет{% endif %}
+ </h2>
+ <p>{{ advice }}</p>
+ <div class="scale-legend">
+ <b>Бағалау шкаласы (макс. {{ total }} балл):</b>
+ <span class="chip">10 — Өте жақсы</span>
+ <span class="chip">7–9 — Жақсы</span>
+ <span class="chip">4–6 — Қанағаттанарлық</span>
+ <span class="chip">0–3 — Қайталау керек</span>
+ </div>
+    {% if wrong_topics %}
+ <div class="review-topics">
+ <b> Қайталау керек тақырыптар:</b>
+      {% for t in wrong_topics %}<span class="chip">{{ t }}</span>{% endfor %}
+ </div>
+    {% endif %}
+ <p class="muted small" style="margin-top:10px"> Нәтиже
+ <a href="{{ url_for('submissions') }}">журналға</a> сақталды.</p>
+ </div>
+</div>
+
+<h2 class="section-title">Сұрақтар талдауы</h2>
+{% for r in results %}
+<div class="q-card result {{ 'good' if r.ok else 'bad' }}">
+ <p class="q-title">
+ <span class="q-badge">{{ loop.index }}</span>{{ r.q.question }}
+ <span class="verdict">{{ '✓ Дұрыс' if r.ok else '✗ Қате' }}</span>
+ </p>
+ <div class="opts">
+    {% for letter in 'abcde' if r.q[letter] %}
+ <div class="opt-card static
+      {%- if letter == r.q.correct %} correct{% endif %}
+      {%- if letter == r.chosen and not r.ok %} wrong{% endif %}">
+ <span class="opt-letter">{{ letter }}</span>
+ <span class="opt-text">{{ r.q[letter] }}</span>
+      {% if letter == r.q.correct %}<span class="mark ok-mark">✓ дұрыс жауап</span>{% endif %}
+      {% if letter == r.chosen and not r.ok %}<span class="mark bad-mark">сіздің жауабыңыз</span>{% endif %}
+ </div>
+    {% endfor %}
+ </div>
+
+  {% if r.ok %}
+ <p class="ok-line"> {{ r.exp }}</p>
+  {% else %}
+ <div class="ai-box">
+ <div class="ai-head"> <b>AI ұсынысы</b>{% if llm_used and llm_used != 'cache' %} <span class="chip">{{ llm_used }}</span>{% endif %}</div>
+ <p><b>Дұрыс жауап:</b> {{ r.q.correct }}) {{ r.q[r.q.correct] }}</p>
+ <p><b>Неліктен:</b> {{ r.exp }}</p>
+ <p><b> Қайталау керек тақырып:</b> <span class="chip">{{ r.q.topic }}</span></p>
+ </div>
+  {% endif %}
+</div>
+{% endfor %}
+
+<div class="btn-row center">
+ <a class="btn" href="{{ url_for('topic_test', subject=subject, grade=grade, topic_id=topic_id) }}"> Қайта тапсыру</a>
+ <a class="btn-outline" href="{{ url_for('test_topics', subject=subject, grade=grade) }}">Басқа тақырып</a>
+</div>
+{% endblock %}

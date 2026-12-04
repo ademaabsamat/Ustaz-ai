@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ m.title }} — Ұстаз AI{% endblock %}
+{% block content %}
+<h1>{{ m.title }}</h1>
+<p class="muted">{{ m.created_at }}</p>
+<pre class="plan">{{ m.content }}</pre>
+<a class="btn-outline" href="{{ url_for('materials') }}">← Артқа</a>
+{% endblock %}

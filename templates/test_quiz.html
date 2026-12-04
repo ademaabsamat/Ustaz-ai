@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ topic }} — тест{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="crumb" href="{{ url_for('test_topics', subject=subject, grade=grade) }}">← {{ subject_name }} · {{ grade }} сынып</a>
+  <h1>{{ topic }}</h1>
+  <p class="muted">{{ quiz|length }} сұрақ · Барлық сұраққа жауап бергеннен кейін тапсырыңыз</p>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress-bar"><div class="progress-fill" id="pfill"></div></div>
+  <span class="progress-text" id="ptext">0 / {{ quiz|length }}</span>
+</div>
+
+<form method="post" id="quizForm">
+  {% for q in quiz %}
+  <input type="hidden" name="qids" value="{{ q.id }}">
+  <div class="q-card">
+    <p class="q-title"><span class="q-badge">{{ loop.index }}</span>{{ q.question }}</p>
+    <div class="opts">
+      {% for letter in 'abcde' if q[letter] %}
+      <label class="opt-card">
+        <input type="radio" name="q{{ q.id }}" value="{{ letter }}">
+        <span class="opt-letter">{{ letter }}</span>
+        <span class="opt-text">{{ q[letter] }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+  <div class="quiz-submit">
+    <button class="btn big" type="submit">Тестті тапсыру ✓</button>
+  </div>
+</form>
+
+<script>
+const total = {{ quiz|length }};
+document.getElementById('quizForm').addEventListener('change', function () {
+  // highlight selected option
+  document.querySelectorAll('.q-card').forEach(function (card) {
+    card.querySelectorAll('.opt-card').forEach(function (o) { o.classList.remove('selected'); });
+    const sel = card.querySelector('input:checked');
+    if (sel) sel.closest('.opt-card').classList.add('selected');
+  });
+  // progress
+  const answered = document.querySelectorAll('#quizForm input[type=radio]:checked').length;
+  document.getElementById('pfill').style.width = (answered / total * 100) + '%';
+  document.getElementById('ptext').textContent = answered + ' / ' + total;
+});
+</script>
+{% endblock %}

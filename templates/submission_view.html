@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ s.student_name }} — бағалау нәтижесі — Ұстаз AI{% endblock %}
+{% block content %}
+<div class="page-head">
+ <a class="crumb" href="{{ url_for('submissions') }}">← {{ 'Бағалау журналы' if session.get('role') == 'teacher' else 'Менің жұмыстарым' }}</a>
+ <h1> {{ s.student_name }} — {{ mode_labels.get(s.mode, s.mode) }}</h1>
+</div>
+
+<div class="result-box" style="margin-bottom:20px">
+ <div class="score-circle">{{ s.score if s.score is not none else '—' }}<span>/10</span></div>
+ <table class="table">
+ <tr><th>Оқушы</th><td><b>{{ s.student_name }}</b></td></tr>
+ <tr><th>Сынып</th><td>{{ s.grade }}-сынып</td></tr>
+ <tr><th>Пән</th><td>{{ subjects.get(s.subject, s.subject) }}</td></tr>
+ <tr><th>Жұмыс түрі</th><td>{{ mode_labels.get(s.mode, s.mode) }}</td></tr>
+    {% if s.topic %}<tr><th>Тақырып</th><td>{{ s.topic }}</td></tr>{% endif %}
+ <tr><th>{% if s.mode == 'test' %}Тексеру{% else %}Тексерген мұғалім{% endif %}</th>
+ <td>{{ s.teacher_name or 'Автоматты тексеру (тест)' }}</td></tr>
+ <tr><th>Күні</th><td>{{ s.created_at }}</td></tr>
+ </table>
+</div>
+
+<h3>{% if s.mode == 'test' %}Нәтиже{% else %}Оқушы мәтіні{% endif %}</h3>
+<pre class="plan">{{ s.text }}</pre>
+
+{% if s.content %}
+<h3>{% if s.mode == 'test' %}Талдау{% else %}Бағалау нәтижесі{% endif %}</h3>
+<pre class="plan">{{ s.content }}</pre>
+{% endif %}
+
+<div class="btn-row">
+ <a class="btn-outline" href="{{ url_for('submissions') }}">← Артқа</a>
+  {% if session.get('role') == 'teacher' %}
+ <form method="post" action="{{ url_for('submission_delete', sid=s.id) }}"
+        onsubmit="return confirm('Жұмысты өшіруді растайсыз ба?')">
+ <button class="btn-small danger" type="submit">Өшіру</button>
+ </form>
+  {% endif %}
+</div>
+{% endblock %}

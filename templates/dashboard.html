@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Бас бет — Ұстаз AI{% endblock %}
+{% block content %}
+<h1>Сәлеметсіз бе, {{ session['name'] }}! </h1>
+{% if session.get('module') %}<p class="badge">Жауапты модуль: {{ session['module'] }}</p>{% endif %}
+
+<div class="stats">
+ <div class="stat"><b>{{ stats.topics }}</b><span>тақырып базасында</span></div>
+ <div class="stat"><b>{{ stats.questions }}</b><span>тест сұрағы</span></div>
+ <div class="stat"><b>{{ stats.materials }}</b><span>сақталған материал</span></div>
+</div>
+
+<div class="cards">
+ <a class="card" href="{{ url_for('subjects') }}"><h3> Пәндер</h3><p>Қазақ тілі мен әдебиеті: 5–11 сынып, әрқайсысына 15 тақырып.</p></a>
+  {% if session.get('role') == 'teacher' %}
+ <a class="card" href="{{ url_for('kmzh') }}"><h3> ҚМЖ генераторы</h3><p>Тақырып бойынша дайын сабақ жоспары.</p></a>
+ <a class="card" href="{{ url_for('tasks') }}"><h3> Тапсырма генераторы</h3><p>Тест сұрақтарын автоматты құрастыру.</p></a>
+ <a class="card" href="{{ url_for('grading') }}"><h3> AI бағалау</h3><p>Эссе/диктантты 10 баллдық жүйемен талдау.</p></a>
+ <a class="card" href="{{ url_for('materials') }}"><h3> Материалдар</h3><p>Сақталған жоспарлар, тесттер, бағалау нәтижелері.</p></a>
+  {% endif %}
+ <a class="card" href="{{ url_for('support') }}"><h3> Техподдержка</h3><p>Сайт бойынша сұрақ-жауап.</p></a>
+</div>
+
+{% if teachers %}
+<h2>Команда (мұғалімдер)</h2>
+<table class="table">
+ <tr><th>Аты-жөні</th><th>Email</th><th>Жауапты модуль</th></tr>
+  {% for t in teachers %}
+ <tr><td>{{ t.name }}</td><td>{{ t.email }}</td><td>{{ t.module }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if students %}
+<h2>Оқушылар ({{ students|length }})</h2>
+<table class="table">
+ <tr><th>Аты-жөні</th><th>Сынып</th><th>Email</th></tr>
+  {% for s in students %}
+ <tr><td>{{ s.name }}</td><td>{{ s.grade }}-сынып</td><td>{{ s.email }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% endblock %}

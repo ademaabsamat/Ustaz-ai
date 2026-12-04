@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}AI бағалау — Ұстаз AI{% endblock %}
+{% block content %}
+<h1> AI бағалау</h1>
+<div class="two-col">
+ <div class="form-box wide">
+ <form method="post" id="grading-form">
+ <label>Жұмыс түрі
+ <select name="mode" id="g-mode">
+          {% for k, label in mode_labels.items() %}
+ <option value="{{ k }}" {% if form.mode == k %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+ </select>
+ </label>
+      {% if session.get('role') == 'teacher' %}
+ <label>Оқушы (кімнің жұмысы)
+ <input type="text" name="student_name" list="students-list"
+               value="{{ form.student_name }}" placeholder="Оқушының аты-жөні">
+ <datalist id="students-list">
+          {% for s in students %}<option value="{{ s.name }}">{% if s.grade %}{{ s.grade }}-сынып{% endif %}{% endfor %}
+ </datalist>
+ </label>
+      {% endif %}
+ <label>Пән
+ <select name="subject">
+          {% for key, name in subjects.items() %}
+ <option value="{{ key }}" {% if form.subject == key %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+ </select>
+ </label>
+ <label>Тақырып
+ <input type="text" name="topic" value="{{ form.topic }}"
+               placeholder="Мысалы: Табиғатты қорғау">
+ </label>
+ <label>Сынып
+ <select name="grade">
+          {% for g in grades %}
+ <option value="{{ g }}" {% if form.grade == g %}selected{% endif %}>{{ g }} сынып</option>
+          {% endfor %}
+ </select>
+ </label>
+ <div id="g-writing">
+ <label>Минималды сөз саны (қаласаңыз)
+ <input type="number" name="min_words" min="10" max="1000"
+                 value="{{ form.min_words }}"
+                 placeholder="Бос қалдырсаңыз — сынып бойынша автоматты">
+ </label>
+ </div>
+ <div id="g-dictation" style="display:none">
+ <label>Түпнұсқа мәтін (диктант үшін)
+ <textarea name="reference" rows="6"
+                    placeholder="Мұғалім оқып берген түпнұсқа мәтінді осында қойыңыз. Түпнұсқа болмаса — тек тілдік диагностика беріледі, балл қойылмайды.">{{ form.reference }}</textarea>
+ </label>
+ </div>
+ <label>Оқушы мәтіні
+ <textarea name="text" rows="12" required
+                  placeholder="Оқушы мәтінін осында қойыңыз...">{{ form.text }}</textarea>
+ </label>
+ <div class="btn-row">
+ <button class="btn" type="submit">Бағалау</button>
+        {% if session.get('role') == 'teacher' %}
+ <button class="btn-outline" type="submit" name="save" value="1">Бағалауды растап, сақтау</button>
+        {% endif %}
+ </div>
+ </form>
+ </div>
+
+  {% if result %}
+ <div class="result-box">
+    {% if result.status == 'reference_required' %}
+ <div class="badge" style="margin-bottom:12px"> Түпнұсқа мәтіні енгізілмеген</div>
+ <p class="muted">Диктантты баллмен бағалау үшін түпнұсқаны да енгізіңіз.
+      Төменде — тек ықтимал тілдік қателердің диагностикасы, балл қойылмайды.</p>
+    {% elif result.score is not none %}
+ <div class="score-circle">{{ result.score }}<span>/10</span></div>
+    {% endif %}
+ <p class="muted small" style="text-align:center">
+      {{ mode_labels[result.mode] }} · рубрика v{{ result.rubric_version }}
+      {% if result.engine %} · {{ result.engine }}{% endif %}
+ </p>
+
+    {% if session.get('role') == 'teacher' and result.score is not none %}
+ <div class="ok-line" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center">
+ <b>Мұғалім растауы:</b>
+ <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:14px">
+          Қорытынды баға
+ <input type="number" name="teacher_score" form="grading-form"
+                 value="{{ result.score }}" min="0" max="10" step="0.5"
+                 style="width:80px;padding:7px 10px;border:1.5px solid #cde6cd;border-radius:10px;font-family:inherit;font-size:15px;background:#fff">
+ </label>
+ <button class="btn" type="submit" form="grading-form" name="save" value="1">Растап, журналға сақтау</button>
+ </div>
+ <p class="muted small" style="text-align:center">AI бағасымен келіспесеңіз — жоғарыдағы өрісте өзгертіп, сақтаңыз.</p>
+    {% endif %}
+
+    {% if result.mode != 'dictation' %}
+ <p><b>Көлемі:</b> {{ result.word_count }} сөз · {{ result.sentence_count }} сөйлем
+        {% if result.min_words %}(min_words: {{ result.min_words }}){% endif %}</p>
+    {% else %}
+ <p><b>Көлемі:</b> {{ result.word_count }} сөз
+        {% if result.reference_word_count %} · түпнұсқа: {{ result.reference_word_count }} сөз{% endif %}
+        {% if result.error_count is defined and result.error_count is not none %} · қате саны: <b>{{ result.error_count }}</b>{% endif %}</p>
+    {% endif %}
+
+    {% if result.ref_warning %}
+ <p class="err small"> {{ result.ref_warning }}</p>
+    {% endif %}
+
+    {% if result.cap_reasons and result.score_cap is not none and result.score_cap < 10 %}
+ <div class="ok-line" style="background:#fff6dd;color:#92610a;border:1px solid #ffe9ad">
+ <b>Қолданылған шек: ең көбі {{ result.score_cap }}/10</b>
+ <ul style="margin:6px 0 0;padding-left:18px">
+          {% for r in result.cap_reasons %}<li>{{ r }}</li>{% endfor %}
+ </ul>
+ </div>
+    {% endif %}
+
+    {% if result.criteria %}
+ <h3>Критерийлер бойынша</h3>
+ <table class="table">
+ <tr><th>Критерий</th><th>Балл</th><th>Дәлел / себеп</th></tr>
+        {% for c in result.criteria %}
+ <tr>
+ <td>{{ c.name }}</td>
+ <td style="white-space:nowrap"><b>{{ c.score }}</b> / {{ c.max_score }}</td>
+ <td>
+            {% if c.evidence %}<i>«{{ c.evidence }}»</i><br>{% endif %}
+ <span class="muted small">{{ c.reason }}</span>
+ </td>
+ </tr>
+        {% endfor %}
+ <tr>
+ <td><b>Жиынтық</b></td>
+ <td colspan="2"><b>{{ result.raw_score }}</b>
+            {% if result.score_cap < 10 %} → шек қолданып: <b>{{ result.score }}</b>{% endif %} / 10</td>
+ </tr>
+ </table>
+    {% endif %}
+
+    {% if result.errors %}
+ <h3>Табылған қателер ({{ result.errors|length }})</h3>
+ <table class="table">
+ <tr><th>Санаты</th><th>Қате</th><th>Дұрысы</th><th>Түсініктеме</th></tr>
+        {% for e in result.errors %}
+ <tr>
+ <td>{{ e.label }}</td>
+ <td>{{ e.original }}</td>
+ <td>{{ e.corrected }}</td>
+ <td class="muted small">{{ e.explanation }}</td>
+ </tr>
+        {% endfor %}
+ </table>
+    {% endif %}
+
+    {% if result.strengths %}
+ <h3>Күшті жақтары</h3>
+ <ul>{% for s in result.strengths %}<li>{{ s }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    {% if result.recommendations %}
+ <h3>Ұсыныстар</h3>
+ <ul>{% for r in result.recommendations %}<li>{{ r }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    {% if session.get('role') != 'teacher' %}
+ <p class="muted">Бұл — алдын ала нәтиже. Қорытынды бағаны мұғалім растайды.</p>
+    {% endif %}
+ </div>
+  {% endif %}
+</div>
+<script>
+function gToggle(){
+  const m = document.getElementById('g-mode').value;
+  document.getElementById('g-writing').style.display = (m === 'dictation') ? 'none' : '';
+  document.getElementById('g-dictation').style.display = (m === 'dictation') ? '' : 'none';
+}
+document.getElementById('g-mode').addEventListener('change', gToggle);
+gToggle();
+
+// auto-fill the class when a known student is picked
+const STU_GRADES = {{ students|tojson }};
+const gradeMap = {};
+(STU_GRADES || []).forEach(function(s){ if (s.grade) gradeMap[s.name] = s.grade; });
+const nameInput = document.querySelector('input[name="student_name"]');
+if (nameInput) {
+  nameInput.addEventListener('input', function(){
+    const g = gradeMap[this.value.trim()];
+    if (g) document.querySelector('select[name="grade"]').value = g;
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+ <h1>Ұстаз <span class="accent">AI</span></h1>
+ <p class="lead">Қазақ тілі мен әдебиеті мұғалімінің цифрлық көмекшісі:<br>
+  сабақ жоспары, тапсырмалар, AI бағалау — бәрі бір жерде.</p>
+ <div class="hero-actions">
+ <a class="btn big" href="{{ url_for('register') }}">Тіркелу</a>
+ <a class="btn-outline big" href="{{ url_for('login') }}">Кіру</a>
+ </div>
+</section>
+<section class="cards">
+ <div class="card"><h3> ҚМЖ генераторы</h3><p>Тақырыпты таңдасаңыз — дайын қысқа мерзімді сабақ жоспары.</p></div>
+ <div class="card"><h3> Тапсырма генераторы</h3><p>5–11 сыныптарға арналған тест сұрақтарын автоматты құрастыру.</p></div>
+ <div class="card"><h3> AI бағалау</h3><p>Эссе мен диктантты 10 баллдық жүйемен бағалау, қате талдауы.</p></div>
+ <div class="card"><h3> Техподдержка</h3><p>Сайт бойынша сұрақтарға тіркелмей-ақ жауап аласыз.</p></div>
+</section>
+{% endblock %}

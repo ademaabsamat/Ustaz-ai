@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}Көркем құралдар талдауы — Ұстаз AI{% endblock %}
+{% block content %}
+<style>
+.dev-toolbar { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+.dev-stats { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.dev-stat { background:linear-gradient(135deg,#eef2ff,#f5f3ff); border:1px solid #dfe4ff;
+  border-radius:12px; padding:10px 16px; text-align:center; min-width:90px; }
+.dev-stat b { display:block; font-size:22px; color:#3b3f8f; }
+.dev-stat span { font-size:12px; color:#666; }
+.dev-filters { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0; }
+.dev-filters select { padding:8px 12px; border:1.5px solid #e2e6f0; border-radius:10px;
+  font-family:inherit; font-size:14px; background:#fafbff; }
+.dev-text { background:#fafbff; border:1px solid #e8ebf5; border-radius:12px;
+  padding:16px 18px; line-height:2.0; font-size:15px; white-space:pre-wrap; }
+mark.dv { padding:1px 3px; border-radius:5px; border-bottom:2px solid; }
+mark.dv small { display:block; font-size:10px; font-weight:700; line-height:1.2; }
+mark.dv.c-trop { background:#fde8ef; border-color:#d6336c; color:#8a1c46; }
+mark.dv.c-figure { background:#e3f2fd; border-color:#1971c2; color:#0b4f8a; }
+mark.dv.c-sound { background:#e6fcf5; border-color:#0ca678; color:#087f5b; }
+.dev-card { border:1px solid #e8ebf5; border-left:4px solid #d6336c; border-radius:12px;
+  padding:12px 16px; margin:10px 0; background:#fff; }
+.dev-card.c-figure { border-left-color:#1971c2; }
+.dev-card.c-sound { border-left-color:#0ca678; }
+.dev-card .dc-head { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.dev-card .dc-name { font-weight:800; color:#2b2f6e; }
+.dev-card .dc-ex { font-style:italic; color:#8a1c46; }
+.dev-card .dc-row { font-size:13.5px; margin-top:5px; }
+.dev-card .dc-row b { color:#444; }
+.dev-legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12.5px; margin:8px 0; }
+.dev-legend i { display:inline-block; width:12px; height:12px; border-radius:3px;
+  margin-right:5px; vertical-align:-1px; }
+.dv-loading { display:none; align-items:center; gap:10px; margin:14px 0; color:#3b3f8f; font-weight:700; }
+.dv-spinner { width:22px; height:22px; border:3px solid #c9d2ff; border-top-color:#3b3f8f;
+  border-radius:50%; animation:dvspin .8s linear infinite; }
+@keyframes dvspin { to { transform:rotate(360deg); } }
+.dev-unc { border:1px dashed #d9a514; background:#fffbe8; border-radius:12px;
+  padding:12px 16px; margin:10px 0; }
+</style>
+
+<div class="page-head">
+ <h1> Көркем құралдарды талдау</h1>
+ <p class="muted">Гибридті талдау: тілдік ережелер + AI семантикалық талдау.
+  22 құрал: 12 троп, 8 стилистикалық фигура, 2 дыбыстық көркемдеу құралы.</p>
+</div>
+
+<div class="form-box wide">
+ <label>Мәтін (өлең, проза үзіндісі немесе оқушы жұмысы)
+ <textarea id="dv-text" rows="12" placeholder="Мәтінді осында қойыңыз..."></textarea>
+ </label>
+ <div class="dev-toolbar">
+ <button class="btn" id="dv-analyze" type="button"> Талдау</button>
+ <button class="btn-outline" id="dv-sample" type="button"> Үлгі мәтін</button>
+ <button class="btn-outline" id="dv-clear" type="button"> Тазалау</button>
+ <button class="btn-outline" id="dv-copy" type="button" style="display:none"> Нәтижені көшіру</button>
+ <button class="btn-outline" id="dv-docx" type="button" style="display:none"> Word</button>
+ </div>
+ <div class="dv-loading" id="dv-loading">
+ <div class="dv-spinner"></div> Мәтін талданып жатыр... (AI семантикалық талдау біраз уақыт алуы мүмкін)
+ </div>
+ <p class="err" id="dv-error" style="display:none"></p>
+</div>
+
+<div id="dv-result" style="display:none">
+ <div class="dev-stats" id="dv-stats"></div>
+
+ <h3>Белгіленген мәтін</h3>
+ <div class="dev-legend">
+ <span><i style="background:#fde8ef;border:1px solid #d6336c"></i>Троптар</span>
+ <span><i style="background:#e3f2fd;border:1px solid #1971c2"></i>Стилистикалық фигуралар</span>
+ <span><i style="background:#e6fcf5;border:1px solid #0ca678"></i>Дыбыстық құралдар</span>
+ </div>
+ <div class="dev-filters">
+ <select id="dv-f-cat"><option value="">Барлық санаттар</option></select>
+ <select id="dv-f-type"><option value="">Барлық құралдар</option></select>
+ </div>
+ <div class="dev-text" id="dv-highlighted"></div>
+
+ <h3>Табылған құралдар</h3>
+ <div id="dv-cards"></div>
+
+ <p class="muted small" id="dv-engine"></p>
+</div>
+
+<form method="post" action="{{ url_for('devices_export_docx') }}" id="dv-docx-form" style="display:none">
+ <input type="hidden" name="text" id="dv-docx-text">
+ <input type="hidden" name="payload" id="dv-docx-payload">
+</form>
+
+<script>
+const DEVICES_META = {{ devices_meta|tojson }};
+const CATEGORIES = {{ categories|tojson }};
+const SAMPLE = {{ sample|tojson }};
+let LAST = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                          .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+$('dv-sample').onclick = () => { $('dv-text').value = SAMPLE; };
+$('dv-clear').onclick = () => {
+  $('dv-text').value = ''; $('dv-result').style.display = 'none';
+  $('dv-error').style.display = 'none'; LAST = null;
+  $('dv-copy').style.display = 'none'; $('dv-docx').style.display = 'none';
+};
+
+$('dv-analyze').onclick = async () => {
+  const text = $('dv-text').value.trim();
+  $('dv-error').style.display = 'none';
+  if (!text) { $('dv-error').textContent = 'Мәтін бос. Талдау үшін мәтін енгізіңіз.';
+               $('dv-error').style.display = ''; return; }
+  $('dv-loading').style.display = 'flex';
+  $('dv-analyze').disabled = true;
+  try {
+    const r = await fetch("{{ url_for('devices_analyze') }}", {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text})
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Сервер қатесі');
+    LAST = {text, data};
+    render(data, text);
+  } catch (e) {
+    $('dv-error').textContent = 'Қате: ' + e.message;
+    $('dv-error').style.display = '';
+  } finally {
+    $('dv-loading').style.display = 'none';
+    $('dv-analyze').disabled = false;
+  }
+};
+
+function render(d, text) {
+  $('dv-result').style.display = '';
+  $('dv-copy').style.display = '';
+  $('dv-docx').style.display = '';
+  const stats = [
+    [d.word_count, 'сөз'], [d.sentence_count, 'сөйлем'],
+    [d.total, 'табылған құрал'], [d.types, 'құрал түрі']
+  ];
+  $('dv-stats').innerHTML = stats.map(([v, l]) =>
+    `<div class="dev-stat"><b>${v}</b><span>${l}</span></div>`).join('');
+
+  // filters
+  const catSel = $('dv-f-cat'), typeSel = $('dv-f-type');
+  catSel.innerHTML = '<option value="">Барлық санаттар</option>';
+  Object.entries(d.by_category).forEach(([c, n]) =>
+    catSel.insertAdjacentHTML('beforeend', `<option value="${esc(c)}">${esc(c)} (${n})</option>`));
+  typeSel.innerHTML = '<option value="">Барлық құралдар</option>';
+  Object.entries(d.by_device).forEach(([t, n]) =>
+    typeSel.insertAdjacentHTML('beforeend', `<option value="${esc(t)}">${esc(t)} (${n})</option>`));
+
+  renderHighlighted(d, text);
+  renderCards(d);
+  $('dv-engine').textContent = 'Қозғалтқыш: ' + d.engine +
+    (d.truncated ? ' ·  мәтін 12000 таңбаға қысқартылды' : '');
+}
+
+function filtered() {
+  const c = $('dv-f-cat').value, t = $('dv-f-type').value;
+  return LAST.data.findings.filter(f =>
+    (!c || f.category_name === c) && (!t || f.device_name_kz === t));
+}
+
+function renderHighlighted(d, text) {
+  const fs = filtered().slice().sort((a, b) => a.start_index - b.start_index);
+  let html = '', pos = 0;
+  for (const f of fs) {
+    if (f.start_index < pos) continue; // overlapping span — skip in highlight
+    html += esc(text.slice(pos, f.start_index));
+    html += `<mark class="dv c-${f.category}" title="${esc(f.device_name_kz)}: ${esc(f.explanation)}">`
+          + esc(text.slice(f.start_index, f.end_index))
+          + `<small>${esc(f.device_name_kz)}</small></mark>`;
+    pos = f.end_index;
+  }
+  html += esc(text.slice(pos));
+  $('dv-highlighted').innerHTML = html || '<span class="muted">Көрсетілетін құрал жоқ.</span>';
+}
+
+function cardHtml(f, uncertain) {
+  return `<div class="${uncertain ? 'dev-unc' : 'dev-card c-' + f.category}">
+ <div class="dc-head">
+ <span class="dc-name">${esc(f.device_name_kz)}</span>
+ <span class="dc-ex">«${esc(f.excerpt)}»</span>
+ </div>
+ <div class="dc-row"><b>Санат:</b> ${esc(f.category_name)}</div>
+ <div class="dc-row"><b>Анықтама:</b> ${esc(f.definition)}</div>
+    ${f.sentence ? `<div class="dc-row"><b>Сөйлем:</b> <i>${esc(f.sentence)}</i></div>` : ''}
+    ${f.explanation ? `<div class="dc-row"><b>Түсіндірме:</b> ${esc(f.explanation)}</div>` : ''}
+    ${f.artistic_function ? `<div class="dc-row"><b>Көркемдік қызметі:</b> ${esc(f.artistic_function)}</div>` : ''}
+ <div class="dc-row muted small">Сенімділік: ${Math.round(f.confidence * 100)}%</div>
+ </div>`;
+}
+
+function renderCards(d) {
+  const fs = filtered();
+  $('dv-cards').innerHTML = fs.length
+    ? fs.map(f => cardHtml(f, false)).join('')
+    : '<p class="muted">Таңдалған сүзгі бойынша құрал жоқ.</p>';
+}
+
+$('dv-f-cat').onchange = () => { renderHighlighted(LAST.data, LAST.text); renderCards(LAST.data); };
+$('dv-f-type').onchange = () => { renderHighlighted(LAST.data, LAST.text); renderCards(LAST.data); };
+
+$('dv-copy').onclick = () => {
+  if (!LAST) return;
+  const d = LAST.data;
+  let out = `Көркем құралдар талдауы (${d.engine})\n`;
+  out += `Сөз: ${d.word_count} · Сөйлем: ${d.sentence_count} · Табылған: ${d.total} (${d.types} түр)\n\n`;
+  d.findings.forEach(f => {
+    out += `${f.device_name_kz}: «${f.excerpt}»\n`;
+    if (f.explanation) out += `  Түсіндірме: ${f.explanation}\n`;
+    if (f.artistic_function) out += `  Көркемдік қызметі: ${f.artistic_function}\n`;
+  });
+  navigator.clipboard.writeText(out).then(() => {
+    $('dv-copy').textContent = ' Көшірілді';
+    setTimeout(() => $('dv-copy').textContent = ' Нәтижені көшіру', 1500);
+  });
+};
+
+$('dv-docx').onclick = () => {
+  if (!LAST) return;
+  $('dv-docx-text').value = LAST.text;
+  $('dv-docx-payload').value = JSON.stringify(LAST.data);
+  $('dv-docx-form').submit();
+};
+</script>
+{% endblock %}
