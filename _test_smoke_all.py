@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """Full project smoke test: GET every page as teacher and as student,
 plus role-security checks."""
-import sys, io, time
+import sys, io, os, time
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
 import requests
 
-BASE = "http://127.0.0.1:5000"
+BASE = "http://127.0.0.1:" + os.environ.get("PORT", "5050")
 
 def login(email, pw):
     s = requests.Session()

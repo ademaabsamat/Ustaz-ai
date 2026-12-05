@@ -22,6 +22,17 @@ from flask import (Flask, abort, g, jsonify, redirect, render_template,
                    request, send_file, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import hashlib
+if not hasattr(hashlib, "scrypt"):
+    # Python built against LibreSSL (e.g. macOS Xcode python3) lacks
+    # hashlib.scrypt, which werkzeug uses for all password hashes.
+    from Crypto.Protocol.KDF import scrypt as _scrypt
+
+    def _hashlib_scrypt(password, *, salt, n, r, p, maxmem=0, dklen=64):
+        return _scrypt(password, salt, dklen, n, r, p)
+
+    hashlib.scrypt = _hashlib_scrypt
+
 BASE = os.path.abspath(os.path.dirname(__file__))
 DB_PATH = os.path.join(BASE, "ustaz.db")
 DATA_DIR = os.path.join(BASE, "data")
@@ -3595,4 +3606,7 @@ init_db()
 if __name__ == "__main__":
     # use_reloader=False: watchdog рестарты орындағы сұранысты үзіп,
     # "Соединение сброшено" қатесін тудырмауы үшін өшірілген
-    app.run(debug=True, port=5000, use_reloader=False)
+    # 5000-порт macOS-та AirPlay Receiver-мен бос емес, сондықтан 5050.
+    # Басқа порт керек болса: PORT=8000 python3 app.py
+    app.run(debug=True, port=int(os.environ.get("PORT", 5050)),
+            use_reloader=False)
