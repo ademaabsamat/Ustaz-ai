@@ -4,7 +4,7 @@
 <h1> AI бағалау</h1>
 <div class="two-col">
  <div class="form-box wide">
- <form method="post" id="grading-form">
+ <form method="post" id="grading-form" enctype="multipart/form-data">
  <label>Жұмыс түрі
  <select name="mode" id="g-mode">
           {% for k, label in mode_labels.items() %}
@@ -52,18 +52,28 @@
                     placeholder="Мұғалім оқып берген түпнұсқа мәтінді осында қойыңыз. Түпнұсқа болмаса — тек тілдік диагностика беріледі, балл қойылмайды.">{{ form.reference }}</textarea>
  </label>
  </div>
- <label>Оқушы мәтіні
- <textarea name="text" rows="12" required
-                  placeholder="Оқушы мәтінін осында қойыңыз...">{{ form.text }}</textarea>
- </label>
- <div class="btn-row">
- <button class="btn" type="submit">Бағалау</button>
-        {% if session.get('role') == 'teacher' %}
- <button class="btn-outline" type="submit" name="save" value="1">Бағалауды растап, сақтау</button>
-        {% endif %}
- </div>
+ {# сақтау кезінде суретті қайта жүктемеу үшін — бұрын оқылған мәтін #}
+ <input type="hidden" name="text" value="{{ form.text }}">
  </form>
  </div>
+ {# сурет жүктеу — оң жақта; өрістер form="grading-form" арқылы сол формаға жатады #}
+ <div class="form-box wide photo-card">
+ <h3>Қағаздағы жұмыстың суреті</h3>
+ <label class="photo-drop" id="photo-drop">
+  <input type="file" name="photo" form="grading-form" accept="image/*" {% if not form.text %}required{% endif %}>
+  <img id="photo-preview" alt="Жүктелген сурет" hidden>
+  <span class="photo-drop-empty">
+   <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>
+   <b>Суретті осында сүйреңіз</b>
+   <span>немесе басып таңдаңыз · JPG, PNG · 10 МБ-қа дейін</span>
+  </span>
+ </label>
+ <p class="muted small" id="photo-name"></p>
+ <p class="muted small">AI суреттегі мәтінді оқып, бірден бағалайды. Оқылған мәтін нәтижеде көрсетіледі.</p>
+ {% if error %}<p class="badge" style="background:var(--err-soft);color:var(--err)">{{ error }}</p>{% endif %}
+ <button class="btn" type="submit" form="grading-form" id="g-submit">Бағалау</button>
+ </div>
+</div>
 
   {% if result %}
  <div class="result-box">
@@ -74,6 +84,10 @@
     {% elif result.score is not none %}
  <div class="score-circle">{{ result.score }}<span>/10</span></div>
     {% endif %}
+ <details style="margin:10px 0">
+ <summary class="muted small">AI суреттен оқыған мәтін</summary>
+ <p style="white-space:pre-wrap">{{ form.text }}</p>
+ </details>
  <p class="muted small" style="text-align:center">
       {{ mode_labels[result.mode] }} · рубрика v{{ result.rubric_version }}
       {% if result.engine %} · {{ result.engine }}{% endif %}
@@ -167,7 +181,6 @@
     {% endif %}
  </div>
   {% endif %}
-</div>
 <script>
 function gToggle(){
   const m = document.getElementById('g-mode').value;
@@ -188,5 +201,18 @@ if (nameInput) {
     if (g) document.querySelector('select[name="grade"]').value = g;
   });
 }
+// сурет таңдалғанда — алдын ала көрініс пен файл аты
+const photoIn = document.querySelector('input[name="photo"]'), drop = document.getElementById('photo-drop');
+photoIn.addEventListener('change', function(){
+  const f = this.files[0]; if (!f) return;
+  const img = document.getElementById('photo-preview');
+  img.src = URL.createObjectURL(f); img.hidden = false; drop.classList.add('has-photo');
+  document.getElementById('photo-name').textContent = f.name + ' · ' + (f.size / 1048576).toFixed(1) + ' МБ · басқасын таңдау үшін суретті басыңыз';
+});
+['dragenter', 'dragover'].forEach(function(ev){ drop.addEventListener(ev, function(){ drop.classList.add('drag'); }); });
+['dragleave', 'drop'].forEach(function(ev){ drop.addEventListener(ev, function(){ drop.classList.remove('drag'); }); });
+document.getElementById('grading-form').addEventListener('submit', function(e){
+  if (this.photo.files.length) document.getElementById('g-submit').textContent = 'AI суретті оқып, бағалап жатыр...';
+});
 </script>
 {% endblock %}

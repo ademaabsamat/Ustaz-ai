@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Кроссворд — Ұстаз AI{% endblock %}
+{% block content %}
+{% if not rows %}
+<div class="page-head">
+ <h1>Кроссворд</h1>
+ <p class="muted">Қазақ тілі ережелері бойынша 10 тақырып · әр кроссвордта 10 сұрақ.</p>
+</div>
+<div class="topic-grid">
+ {% for t in topics %}
+ <a class="topic-card" style="text-decoration:none;color:inherit" href="{{ url_for('crossword', i=loop.index0) }}">
+  <span class="topic-num">{{ loop.index }}</span>
+  <span class="topic-name">{{ t.topic }}</span>
+  <span class="topic-go">Шешу →</span>
+ </a>
+ {% endfor %}
+</div>
+{% else %}
+<div class="page-head">
+ <a class="crumb" href="{{ url_for('crossword_home') }}">← Кроссвордтар</a>
+ <h1>{{ topic }}</h1>
+ <p class="muted">Ұяшықты басып, жауапты жазыңыз. Бір ұяшықты қайта басу бағытты ауыстырады (→ / ↓).</p>
+</div>
+<div class="cw-wrap">
+ <table class="cw-grid" id="cw">
+  {% for row in rows %}<tr>{% for cell in row %}<td>{% if cell %}{% if cell.num %}<span class="cw-num">{{ cell.num }}</span>{% endif %}<input maxlength="1" autocomplete="off" data-a="{{ cell.ch }}" aria-label="ұяшық">{% endif %}</td>{% endfor %}</tr>{% endfor %}
+ </table>
+ <div class="cw-clues">
+  {% for d, title in [("across", "Көлденеңінен →"), ("down", "Тігінен ↓")] %}
+  <h3>{{ title }}</h3>
+  <ol>{% for q in clues[d] %}<li data-r="{{ q.r }}" data-c="{{ q.c }}" data-d="{{ d }}"><b>{{ q.num }}.</b> {{ q.clue }} <span class="muted">({{ q.len }})</span></li>{% endfor %}</ol>
+  {% endfor %}
+  <div class="btn-row">
+   <button class="btn" type="button" id="cw-check">Тексеру</button>
+   <button class="btn btn-outline" type="button" id="cw-show">Жауабын көрсету</button>
+   <button class="btn btn-outline" type="button" id="cw-clear">Тазалау</button>
+  </div>
+  <p class="muted" id="cw-result"></p>
+ </div>
+</div>
+<script>
+var cells = {}, dir = 'across', cur = null;
+document.querySelectorAll('#cw tr').forEach(function (tr, r) {
+  tr.querySelectorAll('td').forEach(function (td, c) {
+    var inp = td.querySelector('input');
+    if (inp) { inp.dataset.r = r; inp.dataset.c = c; cells[r + ',' + c] = inp; }
+  });
+});
+function at(r, c) { return cells[r + ',' + c]; }
+function step(inp, k) {
+  var r = +inp.dataset.r, c = +inp.dataset.c;
+  return dir === 'across' ? at(r, c + k) : at(r + k, c);
+}
+Object.values(cells).forEach(function (inp) {
+  inp.addEventListener('mousedown', function () {
+    if (cur === inp) dir = dir === 'across' ? 'down' : 'across';
+    else if (!step(inp, 1) && !step(inp, -1)) dir = dir === 'across' ? 'down' : 'across';
+  });
+  inp.addEventListener('focus', function () { cur = inp; inp.select(); });
+  inp.addEventListener('input', function () {
+    inp.value = inp.value.slice(-1).toUpperCase();
+    inp.classList.remove('ok', 'bad');
+    var n = step(inp, 1);
+    if (inp.value && n) n.focus();
+  });
+  inp.addEventListener('keydown', function (e) {
+    var r = +inp.dataset.r, c = +inp.dataset.c, m = {ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0]}[e.key];
+    if (m) { var t = at(r + m[0], c + m[1]); if (t) { dir = m[0] ? 'down' : 'across'; t.focus(); } e.preventDefault(); }
+    if (e.key === 'Backspace' && !inp.value) { var p = step(inp, -1); if (p) { p.value = ''; p.focus(); } e.preventDefault(); }
+  });
+});
+document.querySelectorAll('.cw-clues li').forEach(function (li) {
+  li.addEventListener('click', function () { dir = li.dataset.d; cur = null; at(li.dataset.r, li.dataset.c).focus(); });
+});
+document.getElementById('cw-check').onclick = function () {
+  var all = Object.values(cells), ok = 0;
+  all.forEach(function (i) {
+    i.classList.remove('ok', 'bad');
+    if (i.value) i.classList.add(i.value === i.dataset.a ? 'ok' : 'bad');
+    if (i.value === i.dataset.a) ok++;
+  });
+  document.getElementById('cw-result').textContent = ok === all.length
+    ? 'Керемет! Кроссворд толық дұрыс шешілді.' : 'Дұрыс әріптер: ' + ok + ' / ' + all.length;
+};
+document.getElementById('cw-show').onclick = function () {
+  Object.values(cells).forEach(function (i) { i.value = i.dataset.a; i.classList.remove('ok', 'bad'); });
+};
+document.getElementById('cw-clear').onclick = function () {
+  Object.values(cells).forEach(function (i) { i.value = ''; i.classList.remove('ok', 'bad'); });
+  document.getElementById('cw-result').textContent = '';
+};
+</script>
+{% endif %}
+{% endblock %}

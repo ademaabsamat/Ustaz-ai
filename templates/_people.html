@@ -1,0 +1,26 @@
+{# 5 фото (static/people/1.png … 5.png) 10 карточкада екі рет: әр қыз басқа 4 қыздан кейін ғана қайталанады.
+   Карточка саны жұп болуы керек — пішіндер кезекпен ауысады (тар/кең жоғары). Фото жоқ болса — бос пішін. #}
+{% set people = [
+  ("#5fc9a8", "AI бағалау", "Эссе мен диктант"),
+  ("#3bb8e8", "", ""),
+  ("#e8677f", "ҚМЖ генераторы", "Бір батырмамен"),
+  ("#5fc9a8", "", ""),
+  ("#2b2f3a", "Тест банкі", "5–11 сыныптар"),
+  ("#3bb8e8", "", ""),
+  ("#e8677f", "", ""),
+  ("#5fc9a8", "", ""),
+  ("#3bb8e8", "", ""),
+  ("#e8677f", "", ""),
+] %}
+<section class="people" aria-hidden="true">
+ <div class="people-track">
+ {% for _ in range(2) %}{# екі рет — шексіз айналу үшін #}
+  {% for color, title, sub in people %}
+  <div class="person" style="--c: {{ color }}">
+   <img src="{{ url_for('static', filename='people/' ~ ((loop.index0 % 5) + 1) ~ '.png') }}" alt="" onerror="this.remove()">
+   {% if title %}<div class="person-badge"><b>{{ title }}</b><span>{{ sub }}</span></div>{% endif %}
+  </div>
+  {% endfor %}
+ {% endfor %}
+ </div>
+</section>

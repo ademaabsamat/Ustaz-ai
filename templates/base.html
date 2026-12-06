@@ -11,20 +11,31 @@
  <a class="logo" href="{{ url_for('index') }}"> Ұстаз <span>AI</span></a>
  <div class="nav-links">
     {% if session.get('user_id') %}
- <a href="{{ url_for('dashboard') }}">Басты бет</a>
- <a href="{{ url_for('subjects') }}">Пәндер</a>
- <a href="{{ url_for('test_home') }}">Тесттер</a>
+{# ағымдағы бет: мәзірдегі сілтеме мен оның тобы белгіленеді (URL басына қарай) #}
+{% macro item(endpoint, label, prefixes) %}<a href="{{ url_for(endpoint) }}"{% if request.path.startswith(prefixes) %} class="active" aria-current="page"{% endif %}>{{ label }}</a>{% endmacro %}
+{% set learn = ('/subject', '/study', '/reading', '/work', '/test', '/crossword', '/comic') %}
+{% set teach = ('/kmzh', '/tasks', '/material', '/devices', '/grading') %}
+ {{ item('dashboard', 'Басты бет', ('/dashboard',)) }}
+ <details class="nav-group"><summary{% if request.path.startswith(learn) %} class="active"{% endif %}>Оқу</summary><div class="nav-menu">
+  {{ item('subjects', 'Пәндер', ('/subject', '/study', '/reading', '/work')) }}
+  {{ item('test_home', 'Тесттер', ('/test',)) }}
+  {{ item('crossword_home', 'Кроссворд', ('/crossword',)) }}
+  {{ item('comic', 'КомиксAI', ('/comic',)) }}
+ </div></details>
       {% if session.get('role') == 'teacher' %}
- <a href="{{ url_for('kmzh') }}">ҚМЖ</a>
- <a href="{{ url_for('tasks') }}">Тапсырмалар</a>
- <a href="{{ url_for('devices') }}">Көркем құралдар</a>
- <a href="{{ url_for('grading') }}">AI бағалау</a>
- <a href="{{ url_for('materials') }}">Материалдар</a>
+ <details class="nav-group"><summary{% if request.path.startswith(teach) %} class="active"{% endif %}>Мұғалімге</summary><div class="nav-menu">
+  {{ item('kmzh', 'ҚМЖ', ('/kmzh',)) }}
+  {{ item('tasks', 'Тапсырмалар', ('/tasks',)) }}
+  {{ item('materials', 'Материалдар', ('/material',)) }}
+  {{ item('devices', 'Көркем құралдар', ('/devices',)) }}
+  {{ item('grading', 'AI бағалау', ('/grading',)) }}
+ </div></details>
       {% endif %}
- <a href="{{ url_for('submissions') }}">{{ 'Журнал' if session.get('role')=='teacher' else 'Менің жұмыстарым' }}</a>
- <a href="{{ url_for('support') }}">Қолдау қызметі</a>
- <span class="user-chip">{{ session['name'] }} ({{ 'Мұғалім' if session['role']=='teacher' else 'Оқушы' }})</span>
- <a class="btn-outline" href="{{ url_for('logout') }}">Шығу</a>
+ {{ item('submissions', 'Журнал' if session.get('role')=='teacher' else 'Менің жұмыстарым', ('/submission',)) }}
+ <details class="nav-group"><summary class="user-chip">{{ session['name'] }} ({{ 'Мұғалім' if session['role']=='teacher' else 'Оқушы' }})</summary><div class="nav-menu nav-menu-right">
+  {{ item('support', 'Қолдау қызметі', ('/support',)) }}
+  <a href="{{ url_for('logout') }}">Шығу</a>
+ </div></details>
     {% else %}
  <a href="{{ url_for('support') }}">Техподдержка</a>
  <a href="{{ url_for('login') }}">Кіру</a>
@@ -32,6 +43,12 @@
     {% endif %}
  </div>
 </nav>
+<script>
+// бір мәзір ашылса — қалғандары жабылады; сырт жерді басқанда бәрі жабылады
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('.nav-group[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+});
+</script>
 <main class="container">
 {% block content %}{% endblock %}
 </main>
@@ -40,24 +57,24 @@
 <!-- ===================== floating tech support widget ===================== -->
 <style>
 .support-fab{position:fixed;right:20px;bottom:20px;width:56px;height:56px;border-radius:50%;
-  border:none;background:#4f6df5;color:#fff;font-size:26px;cursor:pointer;z-index:1000;
-  box-shadow:0 4px 14px rgba(79,109,245,.45);transition:transform .15s}
+  border:none;background:var(--primary);color:#fff;font-size:26px;cursor:pointer;z-index:1000;
+  box-shadow:0 4px 14px rgba(61, 139, 173,.45);transition:transform .15s}
 .support-fab:hover{transform:scale(1.08)}
 .support-panel{position:fixed;right:20px;bottom:86px;width:320px;max-width:calc(100vw - 40px);
   height:400px;background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.22);
   display:none;flex-direction:column;z-index:1000;overflow:hidden;
   font-family:inherit;border:1px solid #e4e7f2}
 .support-panel.open{display:flex}
-.support-head{background:#4f6df5;color:#fff;padding:12px 14px;font-weight:600;font-size:14px;
+.support-head{background:var(--primary);color:#fff;padding:12px 14px;font-weight:600;font-size:14px;
   display:flex;justify-content:space-between;align-items:center}
 .support-head button{background:none;border:none;color:#fff;font-size:18px;cursor:pointer}
 .support-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:#f6f7fc}
 .support-msg{max-width:85%;padding:8px 11px;border-radius:12px;font-size:13px;line-height:1.45;white-space:pre-line}
 .support-msg.bot{background:#fff;border:1px solid #e4e7f2;align-self:flex-start;border-bottom-left-radius:4px}
-.support-msg.user{background:#4f6df5;color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.support-msg.user{background:var(--primary);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
 .support-form{display:flex;gap:6px;padding:10px;border-top:1px solid #e4e7f2;background:#fff}
 .support-form input{flex:1;border:1px solid #d7dcee;border-radius:8px;padding:8px 10px;font-size:13px}
-.support-form button{border:none;background:#4f6df5;color:#fff;border-radius:8px;padding:0 14px;cursor:pointer;font-size:15px}
+.support-form button{border:none;background:var(--primary);color:#fff;border-radius:8px;padding:0 14px;cursor:pointer;font-size:15px}
 </style>
 
 <button class="support-fab" id="supportFab" title="Техникалық қолдау">?</button>

@@ -410,7 +410,7 @@ def llm_generate(prompt, timeout=25, temperature=0.8):
     key = os.environ.get("GEMINI_API_KEY") or cfg.get("gemini_api_key")
     if key:
         import requests
-        for model in ("gemini-3.8-flash", "gemini-3.5-flash",
+        for model in ("gemini-3.5-flash", "gemini-3.8-flash",
                       "gemini-flash-latest"):
             try:
                 r = requests.post(
@@ -485,6 +485,42 @@ def llm_generate(prompt, timeout=25, temperature=0.8):
             break
 
     return None, None
+
+
+def llm_read_image(image_bytes, mime):
+    """Transcribe handwriting from a photo exactly as written (mistakes kept,
+    so the spelling check sees the student's real errors). Returns text or None."""
+    import base64
+    import requests
+    prompt = ("Суреттегі қолжазба мәтінді сөзбе-сөз, әріпке дейін дәл көшіріп жаз. "
+              "Ешқандай қатені түзетпе, тыныс белгілерін өзгертпе, түсініктеме "
+              "қоспа — тек мәтіннің өзін қайтар. Оқылмайтын сөзді [?] деп белгіле.")
+    b64 = base64.b64encode(image_bytes).decode()
+    # Тек Gemini: кілтсіз тегін Pollinations суретті қабылдамайды (16 000 таңба шегі)
+    key = os.environ.get("GEMINI_API_KEY") or load_llm_config().get("gemini_api_key")
+    if key:
+        # тегін кілтте әр модельдің минуттық лимиті бөлек (429) — сондықтан жеңіл модель де резервте
+        for model in ("gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-flash-latest"):
+            try:
+                r = requests.post(
+                    "https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{model}:generateContent", params={"key": key},
+                    json={"contents": [{"parts": [
+                        {"text": prompt},
+                        {"inline_data": {"mime_type": mime, "data": b64}}]}],
+                          "generationConfig": {"temperature": 0}},
+                    timeout=60)
+                if r.ok:
+                    parts = r.json()["candidates"][0]["content"]["parts"]
+                    txt = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+                    if txt.strip():
+                        return txt.strip()
+                app.logger.warning("llm_read_image %s: %s %s", model, r.status_code, r.text[:150])
+                if r.status_code in (400, 401, 403):
+                    break
+            except Exception as e:
+                app.logger.warning("llm_read_image %s: %s", model, e)
+    return None
 
 
 def parse_json_map(text):
@@ -1551,6 +1587,31 @@ def build_kmzh_docx(data):
     return bio
 
 
+# PDF қаріптері: Windows, macOS, Linux жолдарының алғашқы бары қолданылады
+_FONT_PATHS = {
+    "KzArial": [r"C:\Windows\Fonts\arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf",
+                "/Library/Fonts/Arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"],
+    "KzArial-Bold": [r"C:\Windows\Fonts\arialbd.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+                     "/Library/Fonts/Arial Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
+    "KzTimes": [r"C:\Windows\Fonts\times.ttf", "/System/Library/Fonts/Supplemental/Times New Roman.ttf",
+                "/Library/Fonts/Times New Roman.ttf",
+                "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf"],
+    "KzTimes-Bold": [r"C:\Windows\Fonts\timesbd.ttf", "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
+                     "/Library/Fonts/Times New Roman Bold.ttf",
+                     "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf"],
+}
+
+
+def _register_font(name):
+    """Register a KzArial/KzTimes font from the first existing path; raises if none."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    path = next((f for f in _FONT_PATHS[name] if os.path.exists(f)), None)
+    if not path:
+        raise OSError(f"no font file for {name}")
+    pdfmetrics.registerFont(TTFont(name, path))
+
+
 def build_kmzh_pdf(data):
     """Build the KMZH PDF in the same tabular layout (Times New Roman)."""
     from reportlab.lib.pagesizes import letter
@@ -1567,10 +1628,8 @@ def build_kmzh_pdf(data):
         pdfmetrics.getFont("KzTimes-Bold")
     except Exception:
         try:
-            pdfmetrics.registerFont(TTFont("KzTimes",
-                                           r"C:\Windows\Fonts\times.ttf"))
-            pdfmetrics.registerFont(TTFont("KzTimes-Bold",
-                                           r"C:\Windows\Fonts\timesbd.ttf"))
+            _register_font("KzTimes")
+            _register_font("KzTimes-Bold")
         except Exception:
             if not _pdf_fonts():
                 return None
@@ -1998,11 +2057,29 @@ def tasks_finish():
     return {"ok": True, "score": score}
 
 
+MAX_PHOTO_BYTES = 10 * 1024 * 1024
+
+
+def _read_photo(f):
+    """Validate an uploaded photo and transcribe it. Returns (text, error)."""
+    if not (f.mimetype or "").startswith("image/"):
+        return "", "Сурет файлын таңдаңыз."
+    data = f.read(MAX_PHOTO_BYTES + 1)
+    if len(data) > MAX_PHOTO_BYTES:
+        return "", "Сурет тым үлкен (10 МБ-тан аспасын)."
+    if not (os.environ.get("GEMINI_API_KEY") or load_llm_config().get("gemini_api_key")):
+        return "", "Суретті оқу үшін Gemini кілті керек (llm_config.json)."
+    text = llm_read_image(data, f.mimetype)
+    if not text:
+        return "", "AI суретті оқи алмады (Gemini лимиті не байланыс). 1 минуттан кейін қайта көріңіз."
+    return text, None
+
+
 @app.route("/grading", methods=["GET", "POST"])
 @login_required
 @teacher_required
 def grading():
-    result = None
+    result = error = None
     form = {"mode": "essay", "text": "", "topic": "", "grade": 7,
             "min_words": "", "reference": "", "student_name": "",
             "subject": "qt"}
@@ -2014,6 +2091,10 @@ def grading():
         if subject not in SUBJECTS:
             subject = "qt"
         text = request.form.get("text", "")
+        photo = request.files.get("photo")
+        if photo and photo.filename:
+            # жұмыс тек суреттен келеді; сақтау кезінде сурет жоқ — бұрын оқылған мәтін (hidden) қолданылады
+            text, error = _read_photo(photo)
         topic = request.form.get("topic", "").strip()
         try:
             grade = int(request.form.get("grade", "7"))
@@ -2028,7 +2109,9 @@ def grading():
                 "min_words": mw_raw, "reference": reference,
                 "student_name": student_name, "subject": subject}
 
-        if mode == "dictation":
+        if error:
+            pass
+        elif mode == "dictation":
             if not text.strip():
                 result = _empty_result(mode)
             elif reference.strip():
@@ -2112,7 +2195,7 @@ def grading():
                     for r in get_db().execute(
                         "SELECT name, grade FROM users WHERE role='student' "
                         "ORDER BY name")]
-    return render_template("grading.html", result=result, form=form,
+    return render_template("grading.html", result=result, form=form, error=error,
                            mode_labels=MODE_LABELS, grades=GRADES,
                            students=students, subjects=SUBJECTS)
 
@@ -2618,11 +2701,8 @@ def _pdf_fonts():
     if _pdf_fonts_ready:
         return True
     try:
-        from reportlab.pdfbase import pdfmetrics
-        from reportlab.pdfbase.ttfonts import TTFont
-        pdfmetrics.registerFont(TTFont("KzArial", r"C:\Windows\Fonts\arial.ttf"))
-        pdfmetrics.registerFont(TTFont("KzArial-Bold",
-                                       r"C:\Windows\Fonts\arialbd.ttf"))
+        _register_font("KzArial")
+        _register_font("KzArial-Bold")
         _pdf_fonts_ready = True
     except Exception:
         pass
@@ -2645,7 +2725,7 @@ def topic_export_pdf(topic_id):
 
     esc = html.escape
     st_title = ParagraphStyle("t", fontName="KzArial-Bold", fontSize=18,
-                              spaceAfter=4)
+                              leading=22, spaceAfter=4)
     st_meta = ParagraphStyle("m", fontName="KzArial", fontSize=10,
                              textColor="#666666", spaceAfter=14)
     st_h = ParagraphStyle("h", fontName="KzArial-Bold", fontSize=13,
@@ -3589,6 +3669,177 @@ def support_ask():
     data = request.get_json(silent=True) or {}
     question = (data.get("question") or request.form.get("question") or "")
     return {"answer": support_answer(question)}
+
+
+# Стиль басында (генератор промпттың басын көбірек тыңдайды), сахна ортасында, тыйымдар соңында.
+# Жазу суретке салынбайды — қазақша мәтін кадр астында HTML-мен көрсетіледі.
+COMIC_STYLE = ("2D hand-drawn comic book panel illustration, graphic novel art, "
+               "bold clean black ink outlines, cel shading, flat vivid colors, "
+               "bright daylight, high contrast, sharp focus.")
+COMIC_LIMITS = ("Single scene, one moment, one panel only. Clean 2D illustration, not a photo, "
+                "not 3D render. No text, no letters, no speech bubbles, no watermark, no frame, "
+                "no collage, no split screen.")
+COMIC_MAX_CHARS = 8000
+
+
+def _story_from_upload(f):
+    """Text of an uploaded .txt/.docx story, or None if the file is not one of those."""
+    name = (f.filename or "").lower()
+    data = f.read(2 * 1024 * 1024)
+    if name.endswith(".txt"):
+        return data.decode("utf-8", errors="ignore")
+    if name.endswith(".docx"):
+        import docx as pydocx
+        try:
+            return "\n".join(p.text for p in pydocx.Document(io.BytesIO(data)).paragraphs)
+        except Exception:
+            return None
+    return None
+
+
+def make_comic(story):
+    """Split a story into 4 panels with the text LLM. Returns
+    [{"image": Pollinations URL of one panel, "caption": Kazakh text}, ...] or None."""
+    import urllib.parse
+    prompt = (
+        "Split the story below into 4 comic panels. Reply with JSON ONLY:\n"
+        '{"characters": {"Name": "fixed look in English, 15-25 words: age, Kazakh Central Asian face, '
+        'hair, traditional Kazakh clothing with colors (chapan, kalpak, fur tymaq, kimeshek, takiya, '
+        'embroidered camisole, boots)"}, '
+        '"panels": [{"who": ["Name"], '
+        '"scene": "Describe one visual moment in English: who is in the frame, what they do, emotion, '
+        'place with Kazakh details (yurt with kerege lattice and felt carpets, steppe, aul), '
+        'camera shot (wide / medium / close-up). Max 60 words. No story, no dialogue.", '
+        '"caption": "кадрдың қазақша қысқа жазуы (1-2 сөйлем)"}]}\n\n'
+        f"--- STORY ---\n{story[:COMIC_MAX_CHARS]}\n--- END ---")
+    raw, _ = llm_generate(prompt, timeout=60, temperature=0.4)
+    m = re.search(r"\{.*\}", raw or "", re.DOTALL)
+    try:
+        data = json.loads(m.group(0)) if m else {}
+    except ValueError:
+        return None
+    looks = data.get("characters") if isinstance(data.get("characters"), dict) else {}
+    seed = random.randint(1, 10**6)  # бір комикске бір seed — кадрлар стилі біркелкі
+    panels = []
+    for p in (data.get("panels") or [])[:4]:
+        if not (isinstance(p, dict) and p.get("scene")):
+            continue
+        # кейіпкер сипаттамасы әр кадрға сөзбе-сөз қойылады — келбеті кадрдан кадрға өзгермейді
+        cast = " ".join(f"{n}: {str(looks[n]).rstrip('.')}." for n in (p.get("who") or []) if isinstance(n, str) and n in looks)
+        img_prompt = f"{COMIC_STYLE}\n\n{p['scene']} {cast}\n\n{COMIC_LIMITS}"
+        panels.append({"image": "https://image.pollinations.ai/prompt/" + urllib.parse.quote(img_prompt)
+                       + f"?model=flux&width=1024&height=768&nologo=true&enhance=false&seed={seed}",
+                       "caption": str(p.get("caption", ""))})
+    return panels or None
+
+
+@app.route("/comic", methods=["GET", "POST"])
+@login_required
+def comic():
+    panels = error = None
+    story = ""
+    if request.method == "POST":
+        story = request.form.get("story", "")
+        f = request.files.get("file")
+        if f and f.filename:
+            story = _story_from_upload(f)
+            if story is None:
+                error = "Тек .txt немесе .docx файлын жүктеңіз."
+        if not error and not (story or "").strip():
+            error = "Ертегі не әңгіме мәтінін қойыңыз немесе файл жүктеңіз."
+        if not error:
+            panels = make_comic(story)
+            if not panels:
+                error = "AI мәтінді кадрларға бөле алмады. Қайта көріңіз."
+    return render_template("comic.html", panels=panels, error=error,
+                           story=story or "")
+
+
+with open(os.path.join(DATA_DIR, "crossword.json"), encoding="utf-8") as _f:
+    CROSSWORDS = json.load(_f)  # [{"topic", "words": [[ANSWER, clue], ...]}] — «Қазақ тілі.docx» тақырыптары
+
+
+def crossword_layout(words, seed=0):
+    """Place [(answer, clue)] on a grid so every word crosses another.
+    Returns (rows, clues): rows = [[{"ch", "num"} | None]], clues = {"across": [...], "down": [...]}."""
+    rnd = random.Random(seed)
+    best = None
+    for _ in range(300):
+        order = sorted(words, key=lambda w: -len(w[0]) + rnd.random() * 3)
+        grid, placed = {}, []
+
+        def fits(word, r, c, dr, dc):
+            if grid.get((r - dr, c - dc)) or grid.get((r + dr * len(word), c + dc * len(word))):
+                return -1
+            cross = 0
+            for i, ch in enumerate(word):
+                cell = (r + dr * i, c + dc * i)
+                if cell in grid:
+                    if grid[cell] != ch:
+                        return -1
+                    cross += 1
+                elif grid.get((cell[0] + dc, cell[1] + dr)) or grid.get((cell[0] - dc, cell[1] - dr)):
+                    return -1  # жаңа әріп көрші сөзге жабыспасын
+            return cross if cross < len(word) else -1
+
+        for word, clue in order:
+            if not placed:
+                spots = [(1, 0, 0, 0, 1)]
+            else:
+                spots = []
+                for (gr, gc), gch in list(grid.items()):
+                    for i, ch in enumerate(word):
+                        if ch == gch:
+                            for dr, dc in ((0, 1), (1, 0)):
+                                n = fits(word, gr - dr * i, gc - dc * i, dr, dc)
+                                if n > 0:
+                                    spots.append((n + rnd.random(), gr - dr * i, gc - dc * i, dr, dc))
+            if not spots:
+                continue
+            _, r, c, dr, dc = max(spots)
+            for i, ch in enumerate(word):
+                grid[(r + dr * i, c + dc * i)] = ch
+            placed.append((word, clue, r, c, dr, dc))
+        rs = [r for r, _ in grid]
+        cs = [c for _, c in grid]
+        area = (max(rs) - min(rs) + 1) * (max(cs) - min(cs) + 1)
+        score = (len(placed), -area)
+        if best is None or score > best[0]:
+            best = (score, grid, placed)
+        if len(placed) == len(words) and area <= 300:
+            break
+    _, grid, placed = best
+    r0 = min(r for r, _ in grid)
+    c0 = min(c for _, c in grid)
+    rows = [[({"ch": grid[(r, c)], "num": None} if (r, c) in grid else None)
+             for c in range(c0, max(c for _, c in grid) + 1)]
+            for r in range(r0, max(r for r, _ in grid) + 1)]
+    clues = {"across": [], "down": []}
+    nums = {}
+    for word, clue, r, c, dr, dc in sorted(placed, key=lambda p: (p[2], p[3])):
+        cell = rows[r - r0][c - c0]
+        if (r, c) not in nums:
+            nums[(r, c)] = len(nums) + 1
+            cell["num"] = nums[(r, c)]
+        clues["across" if dc else "down"].append(
+            {"num": nums[(r, c)], "clue": clue, "len": len(word), "r": r - r0, "c": c - c0})
+    return rows, clues
+
+
+@app.route("/crossword")
+@login_required
+def crossword_home():
+    return render_template("crossword.html", topics=CROSSWORDS, rows=None)
+
+
+@app.route("/crossword/<int:i>")
+@login_required
+def crossword(i):
+    if not 0 <= i < len(CROSSWORDS):
+        abort(404)
+    rows, clues = crossword_layout(CROSSWORDS[i]["words"], seed=i)
+    return render_template("crossword.html", topics=CROSSWORDS, i=i, rows=rows, clues=clues,
+                           topic=CROSSWORDS[i]["topic"])
 
 
 @app.route("/support", methods=["GET", "POST"])

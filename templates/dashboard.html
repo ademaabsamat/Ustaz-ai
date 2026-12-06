@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Бас бет — Ұстаз AI{% endblock %}
 {% block content %}
+{% include "_people.html" %}
 <h1>Сәлеметсіз бе, {{ session['name'] }}! </h1>
 {% if session.get('module') %}<p class="badge">Жауапты модуль: {{ session['module'] }}</p>{% endif %}
 

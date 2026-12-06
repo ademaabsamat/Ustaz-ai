@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}КомиксAI — Ұстаз AI{% endblock %}
+{% block content %}
+<h1>КомиксAI</h1>
+<p class="muted">Ертегіні не әңгімені қойыңыз — AI оны 4 кадрлық қазақша комикске айналдырады.</p>
+<div class="form-box wide">
+ <form method="post" enctype="multipart/form-data" id="comic-form">
+ <label>Мәтін
+ <textarea name="story" rows="10" placeholder="Ертегі не әңгіме мәтінін осында қойыңыз...">{{ story }}</textarea>
+ </label>
+ <label>немесе файл (.txt, .docx)
+ <input type="file" name="file" accept=".txt,.docx">
+ </label>
+ {% if error %}<p class="badge" style="background:var(--err-soft);color:var(--err)">{{ error }}</p>{% endif %}
+ <div class="btn-row"><button class="btn" type="submit" id="comic-btn">Комикс жасау</button></div>
+ </form>
+</div>
+{% if panels %}
+<div class="comic-page">
+ {% for p in panels %}
+ <figure class="comic-panel">
+  <img data-src="{{ p.image }}" alt="{{ p.caption }}">
+  <button class="btn-small panel-redo" type="button" disabled>Кезекте...</button>
+  <figcaption>{{ p.caption }}</figcaption>
+ </figure>
+ {% endfor %}
+</div>
+<p class="muted small" id="comic-status">Тегін Pollinations 45 секундта бір сурет салады — кадрлар бірінен соң бірі шығады (~3 минут).</p>
+{% endif %}
+<script>
+document.getElementById('comic-form').addEventListener('submit', function(){
+  document.getElementById('comic-btn').textContent = 'AI кадрларға бөліп жатыр...';
+});
+// тегін шек: бір IP-ге 45 секундта 1 сурет — барлық сұраныс (алғашқы жүктеу де, «Қайта салу» да) бір кезекпен жүреді
+var queue = [], busy = false, last = 0, statusEl = document.getElementById('comic-status');
+function btnOf(img) { return img.parentNode.querySelector('.panel-redo'); }
+function enqueue(img, src, front) {
+  var b = btnOf(img); b.disabled = true; b.textContent = 'Кезекте...';
+  queue[front ? 'unshift' : 'push']([img, src]); pump();
+}
+function pump() {
+  if (busy || !queue.length) { if (!busy) statusEl.textContent = 'Комикс дайын. Ұнамаған кадрды «↻ Қайта салу» арқылы жеке қайта салыңыз.'; return; }
+  busy = true;
+  var wait = Math.max(0, last + 46000 - Date.now());
+  statusEl.textContent = 'Кезекте ' + queue.length + ' кадр' + (wait ? ' · келесісі ' + Math.ceil(wait / 1000) + ' секундтан кейін' : '') + '...';
+  setTimeout(function () {
+    var it = queue.shift(), img = it[0], b = btnOf(img);
+    b.textContent = 'Салынып жатыр...';
+    last = Date.now();
+    img.onload = function () { done(img, true); };
+    img.onerror = function () { done(img, false); };
+    img.src = it[1];
+  }, wait);
+}
+function done(img, ok) {
+  img.onload = img.onerror = null; busy = false;
+  var b = btnOf(img);
+  if (!ok && (img.tries = (img.tries || 0) + 1) <= 3) { enqueue(img, img.dataset.src + '&r=' + Date.now(), true); return; }
+  img.tries = 0; b.disabled = false; b.textContent = ok ? '↻ Қайта салу' : 'Қате · қайта басыңыз';
+  pump();
+}
+document.querySelectorAll('.comic-panel img').forEach(function (img) {
+  enqueue(img, img.dataset.src);
+  // жаңа seed — сол сахнаның басқа нұсқасы; басқа кадрлар өзгермейді
+  btnOf(img).onclick = function () { enqueue(img, img.dataset.src.replace(/seed=\d+/, 'seed=' + Math.floor(Math.random() * 1e6))); };
+});
+</script>
+{% endblock %}
