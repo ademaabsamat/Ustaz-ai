@@ -1,3 +1,4 @@
 llm_config.json
 .env
 .venv/
+portraits/
